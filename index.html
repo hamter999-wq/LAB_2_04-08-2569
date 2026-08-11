@@ -309,36 +309,51 @@
 
         // --- Game Data ---
         const questionsData = [
-            {
-                q: "ภาพ 🦀 ตรงกับคำใด?",
-                choices: ["ปลา", "ปู", "กุ้ง", "หอย"],
-                correct: 1,
-                exp: "ป - อู - ปู"
-            },
-            {
-                q: "ข้อใดมีสระ อา ?",
-                choices: ["ตี", "ดู", "ตา", "โต"],
-                correct: 2,
-                exp: "ต - อา - ตา (มีสระอา)"
-            },
-            {
-                q: "ภาพ 🐘 คือคำว่าอะไร?",
-                choices: ["ม้า", "ช้าง", "เสือ", "ลิง"],
-                correct: 1,
-                exp: "ช - อา - ง - ชาง - ไม้โท - ช้าง"
-            },
-            {
-                q: "คำว่า 'แม่' สะกดอย่างไร?",
-                choices: ["ม - แอ - แม", "ม - แอ - แม - ไม้เอก - แม่", "ม - แอ - ม - แม", "ม - ออ - มอ"],
-                correct: 1,
-                exp: "ม - แอ - แม - ไม้เอก - แม่"
-            },
-            {
-                q: "สระ อิ อยู่ตำแหน่งใดของพยัญชนะ?",
-                choices: ["ข้างบน", "ข้างล่าง", "ข้างหน้า", "ข้างหลัง"],
-                correct: 0,
-                exp: "สระ อิ เขียนไว้ข้างบนพยัญชนะ เช่น กิ สิ"
-            }
+            { q: "ภาพ 🐱 ตรงกับคำใด?", choices: ["แมว", "หมา", "วัว", "ควาย"], correct: 0, exp: "ม - แอ - ว - แมว" },
+            { q: "ภาพ 🐶 ตรงกับคำใด?", choices: ["หมู", "หมา", "แมว", "เสือ"], correct: 1, exp: "ห - ม - อา - หมา" },
+            { q: "ภาพ 🐷 ตรงกับคำใด?", choices: ["หมู", "วัว", "ไก่", "เป็ด"], correct: 0, exp: "ห - ม - อู - หมู" },
+            { q: "ภาพ 🐔 ตรงกับคำใด?", choices: ["เป็ด", "ไก่", "นก", "ห่าน"], correct: 1, exp: "ก - ไอ - ไม้เอก - ไก่" },
+            { q: "ภาพ 🦆 ตรงกับคำใด?", choices: ["ไก่", "ห่าน", "เป็ด", "นก"], correct: 2, exp: "ป - เอะ - ด - เป็ด" },
+            { q: "ภาพ 🐟 ตรงกับคำใด?", choices: ["ปลา", "กุ้ง", "ปู", "หอย"], correct: 0, exp: "ป - ล - อา - ปลา" },
+            { q: "ภาพ 🦀 ตรงกับคำใด?", choices: ["ปลา", "ปู", "กุ้ง", "หอย"], correct: 1, exp: "ป - อู - ปู" },
+            { q: "ภาพ 🐍 ตรงกับคำใด?", choices: ["งู", "หนอน", "ปลาไหล", "จิ้งจก"], correct: 0, exp: "ง - อู - งู" },
+            { q: "ภาพ 🐘 ตรงกับคำใด?", choices: ["ม้า", "ช้าง", "เสือ", "ลิง"], correct: 1, exp: "ช - อา - ง - ชาง - ไม้โท - ช้าง" },
+            { q: "ภาพ 🐵 ตรงกับคำใด?", choices: ["ลิง", "หมี", "เสือ", "กวาง"], correct: 0, exp: "ล - อิ - ง - ลิง" },
+            { q: "ภาพ 🍎 ตรงกับคำใด?", choices: ["ส้ม", "แอปเปิล", "กล้วย", "มะม่วง"], correct: 1, exp: "แอปเปิล เป็นชื่อผลไม้สีแดง" },
+            { q: "ภาพ 🍌 ตรงกับคำใด?", choices: ["กล้วย", "มะพร้าว", "สับปะรด", "แตงโม"], correct: 0, exp: "ก - ล - ว - ย - ไม้โท - กล้วย" },
+            { q: "ภาพ 🍊 ตรงกับคำใด?", choices: ["มะนาว", "ส้ม", "มะม่วง", "ฝรั่ง"], correct: 1, exp: "ส - โอะ - ม - ไม้โท - ส้ม" },
+            { q: "ภาพ 🍉 ตรงกับคำใด?", choices: ["แตงโม", "มะละกอ", "สับปะรด", "ทุเรียน"], correct: 0, exp: "แตงโม เป็นผลไม้ลูกกลมสีเขียว" },
+            { q: "ข้อใดมีสระ อา ?", choices: ["ตี", "ดู", "ตา", "โต"], correct: 2, exp: "ต - อา - ตา (มีสระอา)" },
+            { q: "ข้อใดมีสระ อี ?", choices: ["ปลา", "มี", "ดู", "เตา"], correct: 1, exp: "ม - อี - มี (มีสระอี)" },
+            { q: "ข้อใดมีสระ อู ?", choices: ["ดู", "ตี", "มา", "โต"], correct: 0, exp: "ด - อู - ดู (มีสระอู)" },
+            { q: "ข้อใดมีสระ ไอ ?", choices: ["ไป", "มา", "ดู", "ตี"], correct: 0, exp: "ป - ไอ - ไป (มีสระไอ)" },
+            { q: "ข้อใดมีสระ เอา ?", choices: ["เขา", "มา", "ดู", "ตี"], correct: 0, exp: "ข - เอา - เขา (มีสระเอา)" },
+            { q: "ข้อใดมีสระ อุ ?", choices: ["ดุ", "มา", "ดี", "โต"], correct: 0, exp: "ด - อุ - ดุ (สระอุเสียงสั้น)" },
+            { q: "ข้อใดมีสระ เอะ ?", choices: ["เตะ", "มา", "ดี", "โต"], correct: 0, exp: "ต - เอะ - เตะ (สระเอะ)" },
+            { q: "ข้อใดมีสระ แอ ?", choices: ["แตง", "มา", "ดี", "โต"], correct: 0, exp: "ต - แอ - ง - แตง (สระแอ)" },
+            { q: "สระ อิ อยู่ตำแหน่งใดของพยัญชนะ?", choices: ["ข้างบน", "ข้างล่าง", "ข้างหน้า", "ข้างหลัง"], correct: 0, exp: "สระ อิ เขียนไว้ข้างบนพยัญชนะ เช่น กิ สิ" },
+            { q: "สระ อุ อยู่ตำแหน่งใดของพยัญชนะ?", choices: ["ข้างบน", "ข้างล่าง", "ข้างหน้า", "ข้างหลัง"], correct: 1, exp: "สระ อุ เขียนไว้ข้างล่างพยัญชนะ เช่น ครุ ดุ" },
+            { q: "วรรณยุกต์ไม้เอกและไม้โท อยู่ตำแหน่งใดของพยัญชนะ?", choices: ["ข้างบน", "ข้างล่าง", "ข้างหน้า", "ข้างหลัง"], correct: 0, exp: "วรรณยุกต์ไม้เอก ไม้โท เขียนไว้ข้างบนพยัญชนะ" },
+            { q: "คำว่า 'พ่อ' มีวรรณยุกต์ใด?", choices: ["ไม้เอก", "ไม้โท", "ไม้ตรี", "ไม้จัตวา"], correct: 0, exp: "พ่อ มีไม้เอกกำกับอยู่" },
+            { q: "คำว่า 'ม้า' มีวรรณยุกต์ใด?", choices: ["ไม่มีวรรณยุกต์", "ไม้เอก", "ไม้โท", "ไม้จัตวา"], correct: 2, exp: "ม้า มีไม้โทกำกับอยู่" },
+            { q: "คำว่า 'ป้า' มีวรรณยุกต์ใด?", choices: ["ไม้เอก", "ไม้โท", "ไม้ตรี", "ไม่มี"], correct: 1, exp: "ป - อา - ปา - ไม้โท - ป้า" },
+            { q: "ข้อใดมีตัวสะกดแม่กก (ก สะกด)?", choices: ["นก", "มา", "ดู", "ตา"], correct: 0, exp: "นก มีตัว ก เป็นตัวสะกด (แม่กก)" },
+            { q: "ข้อใดมีตัวสะกดแม่กน (น สะกด)?", choices: ["กิน", "ดู", "มา", "ปา"], correct: 0, exp: "กิน มีตัว น เป็นตัวสะกด (แม่กน)" },
+            { q: "ข้อใดมีตัวสะกดแม่กม (ม สะกด)?", choices: ["ลม", "ดู", "มา", "ตา"], correct: 0, exp: "ลม มีตัว ม เป็นตัวสะกด (แม่กม)" },
+            { q: "ข้อใดมีตัวสะกดแม่กด (ด สะกด)?", choices: ["มด", "ดู", "มา", "ตา"], correct: 0, exp: "มด มีตัว ด เป็นตัวสะกด (แม่กด)" },
+            { q: "ข้อใดมีตัวสะกดแม่กบ (บ สะกด)?", choices: ["กบ", "ดู", "มา", "ตา"], correct: 0, exp: "กบ มีตัว บ เป็นตัวสะกด (แม่กบ)" },
+            { q: "ข้อใดมีตัวสะกดแม่กง (ง สะกด)?", choices: ["กาง", "ดู", "มา", "ตา"], correct: 0, exp: "กาง มีตัว ง เป็นตัวสะกด (แม่กง)" },
+            { q: "คำใดขึ้นต้นด้วยพยัญชนะ 'ม'?", choices: ["มด", "ดู", "ปา", "ตา"], correct: 0, exp: "มด ขึ้นต้นด้วยพยัญชนะ ม" },
+            { q: "คำใดขึ้นต้นด้วยพยัญชนะ 'ก'?", choices: ["กบ", "ดู", "ปา", "ตา"], correct: 0, exp: "กบ ขึ้นต้นด้วยพยัญชนะ ก" },
+            { q: "คำใดขึ้นต้นด้วยพยัญชนะ 'ด'?", choices: ["ดาว", "มา", "ปา", "ตา"], correct: 0, exp: "ดาว ขึ้นต้นด้วยพยัญชนะ ด" },
+            { q: "ข้อใดสะกดถูกต้อง?", choices: ["กล้วย", "กล้วน", "กว้วย", "กล่วย"], correct: 0, exp: "กล้วย สะกดถูกต้อง" },
+            { q: "ข้อใดสะกดถูกต้อง?", choices: ["น้ำ", "นำ้", "นำ่", "น่ำ"], correct: 0, exp: "น้ำ สะกดถูกต้อง" },
+            { q: "คำใดคล้องจองกับคำว่า 'กา'?", choices: ["มา", "ปู", "ดี", "ไป"], correct: 0, exp: "กา กับ มา คล้องจองกัน (ลงท้ายเสียง อา เหมือนกัน)" },
+            { q: "คำใดคล้องจองกับคำว่า 'ปู'?", choices: ["ดู", "มา", "ตี", "ไป"], correct: 0, exp: "ปู กับ ดู คล้องจองกัน (ลงท้ายเสียง อู เหมือนกัน)" },
+            { q: "ภาพ 🌞 ตรงกับคำใด?", choices: ["ดวงอาทิตย์", "ดวงจันทร์", "ดวงดาว", "เมฆ"], correct: 0, exp: "ดวงอาทิตย์ ให้แสงสว่างตอนกลางวัน" },
+            { q: "ภาพ 🌙 ตรงกับคำใด?", choices: ["ดวงอาทิตย์", "ดวงจันทร์", "ดวงดาว", "เมฆ"], correct: 1, exp: "ดวงจันทร์ ปรากฏให้เห็นตอนกลางคืน" },
+            { q: "คำว่า 'พ่อ' สะกดอย่างไร?", choices: ["พ - ออ - พอ", "พ - ออ - พอ - ไม้เอก - พ่อ", "พ - อา - พา", "พ - ไม้เอก - พ่อ"], correct: 1, exp: "พ - ออ - พอ - ไม้เอก - พ่อ" },
+            { q: "คำว่า 'แม่' สะกดอย่างไร?", choices: ["ม - แอ - แม", "ม - แอ - แม - ไม้เอก - แม่", "ม - แอ - ม - แม", "ม - ออ - มอ"], correct: 1, exp: "ม - แอ - แม - ไม้เอก - แม่" }
         ];
 
         // --- Game State Variables ---
@@ -376,6 +391,11 @@
         const HOVER_DURATION_MS = 1000;
         let isPinching = false;
         let cameraActive = false;
+
+        // --- Sulking Rabbit ("no hand seen for a while") ---
+        let lastHandSeenAt = Date.now();
+        let isSulking = false;
+        const SULK_THRESHOLD_MS = 4000;
 
         // --- Canvas Variables ---
         const canvas = document.getElementById('gameCanvas');
@@ -498,6 +518,7 @@
 
             if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
                 const landmarks = results.multiHandLandmarks[0];
+                lastHandSeenAt = Date.now();
 
                 // Get Index Finger Tip (8)
                 const indexTip = landmarks[8];
@@ -621,24 +642,35 @@
         }
 
         function updateGame(deltaTime) {
+            // If no hand has been seen in a while, the rabbit stops and sulks
+            const sinceHand = Date.now() - lastHandSeenAt;
+            isSulking = cameraActive && sinceHand > SULK_THRESHOLD_MS &&
+                (gameState === 'RUNNING' || gameState === 'QUIZ' || gameState === 'EXPLANATION');
+
             if (gameState === 'RUNNING') {
-                // Move background
-                backgroundOffset -= 0.2 * deltaTime;
-                if (backgroundOffset <= -window.innerWidth) {
-                    backgroundOffset = 0;
-                }
+                if (isSulking) {
+                    // Paused and pouting — gentle idle sway while waiting for a hand
+                    rabbit.frame += deltaTime * 0.004;
+                    rabbit.yOffset = Math.sin(rabbit.frame) * 4;
+                } else {
+                    // Move background
+                    backgroundOffset -= 0.2 * deltaTime;
+                    if (backgroundOffset <= -window.innerWidth) {
+                        backgroundOffset = 0;
+                    }
 
-                // Animate rabbit (simple bobbing)
-                rabbit.frame += deltaTime * 0.01;
-                rabbit.yOffset = Math.sin(rabbit.frame) * 15;
+                    // Animate rabbit (simple bobbing)
+                    rabbit.frame += deltaTime * 0.01;
+                    rabbit.yOffset = Math.sin(rabbit.frame) * 15;
 
-                // Update distance
-                distance += (0.1 * deltaTime);
-                distanceDisplay.textContent = Math.floor(distance);
+                    // Update distance
+                    distance += (0.1 * deltaTime);
+                    distanceDisplay.textContent = Math.floor(distance);
 
-                // Check for quiz trigger
-                if (distance >= distanceToNextQuiz) {
-                    triggerQuiz();
+                    // Check for quiz trigger
+                    if (distance >= distanceToNextQuiz) {
+                        triggerQuiz();
+                    }
                 }
             }
 
