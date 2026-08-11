@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ผจญภัยหุบเขาสะกดคำ (AR Game)</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Kodchasan (rounded display) + Sarabun (readable body) -->
+    <link href="https://fonts.googleapis.com/css2?family=Kodchasan:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- MediaPipe Hands & Camera Utils -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        :root {
+            --sky-top: #3B3A6B;
+            --sky-horizon: #FF9A76;
+            --valley-far: #8E86C9;
+            --valley-near: #4F9D8B;
+            --ground-deep: #2F6E63;
+            --gold: #FFC857;
+            --gold-deep: #E8A93A;
+            --gold-shadow: #B9812A;
+            --coral: #FF6F61;
+            --coral-deep: #D9503F;
+            --paper: #FFF7E8;
+            --paper-dim: #F3E7CE;
+            --ink: #2E2A4A;
+            --ink-soft: #6A638F;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Sarabun', sans-serif;
+            background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-horizon) 100%);
+            touch-action: none; /* Prevent scroll on mobile */
+            color: var(--ink);
+        }
+
+        .font-display { font-family: 'Kodchasan', sans-serif; }
+
+        /* AR Pointer styles — a little wandering star */
+        #ar-pointer {
+            position: fixed;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            pointer-events: none; /* Critical: let clicks pass through */
+            z-index: 9999; /* Top-most */
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, var(--gold) 45%, var(--gold-deep) 100%);
+            border: 3px solid rgba(255,255,255,0.85);
+            box-shadow: 0 0 16px 4px rgba(255, 200, 87, 0.75), 0 0 34px 10px rgba(255, 154, 118, 0.35);
+            transition: width 0.12s, height 0.12s, background 0.15s, box-shadow 0.15s;
+            display: none; /* Hidden until camera is active */
+        }
+
+        #ar-pointer.pinching {
+            width: 18px;
+            height: 18px;
+            background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #FFE9A8 60%, var(--gold) 100%);
+            box-shadow: 0 0 26px 8px rgba(255, 255, 255, 0.9), 0 0 40px 14px rgba(255, 200, 87, 0.6);
+        }
+
+        /* Buttons the AR pointer can "press" */
+        .ar-btn {
+            position: relative;
+            overflow: hidden;
+            transform-origin: center;
+            transition: transform 0.12s ease;
+        }
+        .ar-btn:active { transform: scale(0.95); }
+        .ar-btn .hover-progress {
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, rgba(255,255,255,0.15), rgba(255,255,255,0.55));
+            pointer-events: none;
+            z-index: 0;
+        }
+        .ar-btn .content {
+            position: relative;
+            z-index: 1;
+            pointer-events: none; /* Let the parent .ar-btn handle pointer events */
+        }
+
+        /* Golden "stone tablet" primary buttons (start / confirm) */
+        .stone-btn-primary {
+            font-family: 'Kodchasan', sans-serif;
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: var(--ink);
+            padding: 1rem 2.5rem;
+            border-radius: 1.5rem;
+            background: linear-gradient(180deg, #FFE3A0 0%, var(--gold) 55%, var(--gold-deep) 100%);
+            box-shadow: 0 6px 0 var(--gold-shadow), 0 10px 18px rgba(46,42,74,0.28);
+            border: none;
+            cursor: pointer;
+        }
+        .stone-btn-primary:active { box-shadow: 0 2px 0 var(--gold-shadow); transform: translateY(4px) scale(0.97); }
+        .stone-btn-primary.is-disabled {
+            background: linear-gradient(180deg, #E7E2D6 0%, #CFC8B8 100%);
+            box-shadow: 0 6px 0 #A69C86;
+            color: var(--ink-soft);
+            cursor: not-allowed;
+        }
+
+        /* Quiz choice tablets */
+        .choice-btn {
+            font-family: 'Kodchasan', sans-serif;
+            font-weight: 600;
+            font-size: 1.4rem;
+            color: var(--ink);
+            background: linear-gradient(180deg, #FFFFFF 0%, var(--paper) 100%);
+            border: 3px solid var(--valley-far);
+            border-radius: 1.25rem;
+            padding: 1rem 1.25rem;
+            box-shadow: 0 4px 0 rgba(46,42,74,0.15);
+            cursor: pointer;
+        }
+        .choice-btn.selected-choice {
+            border-color: var(--gold-deep);
+            background: linear-gradient(180deg, #FFF3D2 0%, #FFE3A0 100%);
+            box-shadow: 0 0 0 4px rgba(255, 200, 87, 0.4), 0 4px 0 var(--gold-shadow);
+            transform: scale(1.04);
+        }
+
+        /* Storybook modal card */
+        .storybook-card {
+            background: var(--paper);
+            border-radius: 2rem;
+            border: 6px solid var(--gold);
+            box-shadow: 0 20px 45px rgba(20, 18, 40, 0.45), inset 0 0 0 3px rgba(255,255,255,0.5);
+            position: relative;
+        }
+        .storybook-card::before {
+            content: "✦";
+            position: absolute;
+            top: -22px;
+            left: 28px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 999px;
+            background: var(--gold);
+            color: var(--ink);
+            font-size: 1.25rem;
+            box-shadow: 0 4px 0 var(--gold-shadow);
+        }
+        .question-panel {
+            background: linear-gradient(180deg, rgba(142,134,201,0.14), rgba(79,157,139,0.14));
+            border: 2px solid rgba(142,134,201,0.35);
+            border-radius: 1.25rem;
+        }
+
+        .feedback-box { border-radius: 1.5rem; padding: 1.5rem; text-align: center; border: 4px solid; }
+        .feedback-correct { background: #FFF3D2; border-color: var(--gold-deep); }
+        .feedback-wrong { background: #FDEAE7; border-color: var(--coral); }
+        .feedback-title { font-family: 'Kodchasan', sans-serif; font-weight: 700; font-size: 2rem; margin-bottom: 0.5rem; }
+        .feedback-title-correct { color: var(--gold-shadow); }
+        .feedback-title-wrong { color: var(--coral-deep); }
+
+        /* HUD "hanging sign" plaques */
+        .hud-sign {
+            font-family: 'Kodchasan', sans-serif;
+            font-weight: 600;
+            background: var(--paper);
+            border: 3px solid var(--gold);
+            border-radius: 1rem;
+            box-shadow: 0 4px 12px rgba(20,18,40,0.25);
+            color: var(--ink);
+        }
+
+        /* Loading spinner ring */
+        .loader-ring {
+            width: 34px; height: 34px;
+            border: 4px solid rgba(255,255,255,0.4);
+            border-top-color: var(--gold);
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Ambient animations */
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-cute { animation: bounce 2.4s ease-in-out infinite; }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.85) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop { animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 6px 0 var(--gold-shadow), 0 0 0 rgba(255,200,87,0); }
+            50% { box-shadow: 0 6px 0 var(--gold-shadow), 0 0 26px rgba(255,200,87,0.7); }
+        }
+        .glow-pulse { animation: glowPulse 1.8s ease-in-out infinite; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .animate-bounce-cute, .animate-pop, .glow-pulse { animation: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- AR Pointer -->
+    <div id="ar-pointer"></div>
+
+    <!-- Hidden Video Element for MediaPipe -->
+    <video id="input_video" class="hidden" autoplay playsinline></video>
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas" class="absolute top-0 left-0 w-full h-full z-0"></canvas>
+
+    <!-- UI Layer: Loading / Start Screen -->
+    <div id="start-screen" class="absolute inset-0 z-40 flex flex-col items-center justify-center p-4" style="background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-horizon) 100%);">
+        <h1 class="font-display text-4xl md:text-6xl font-bold text-center mb-4 animate-bounce-cute" style="color: var(--gold); text-shadow: 0 3px 0 var(--gold-shadow), 0 6px 20px rgba(0,0,0,0.35);">
+            🐇 ผจญภัยหุบเขาสะกดคำ
+        </h1>
+        <p class="font-display text-lg md:text-xl text-center mb-8 p-4 rounded-2xl shadow-lg max-w-md storybook-card" style="padding-top: 1.75rem;">
+            เรียนรู้ภาษาไทยด้วยมือวิเศษ! <br>
+            กางมือให้กล้องเห็น แล้วใช้ <b>ปลายนิ้วชี้</b> ชี้เลือกคำตอบ<br>
+            ค้างไว้ 1 วินาที หรือ <b>จีบนิ้ว</b> เพื่อคลิก
+        </p>
+
+        <div id="loading-status" class="flex items-center gap-3 font-display text-xl font-semibold mb-4" style="color: var(--gold);">
+            <span class="loader-ring"></span>
+            กำลังโหลดระบบตรวจจับมือวิเศษ...
+        </div>
+
+        <button id="btn-start" class="ar-btn stone-btn-primary hidden glow-pulse text-2xl">
+            <div class="hover-progress"></div>
+            <span class="content">✨ เริ่มเล่นเลย!</span>
+        </button>
+    </div>
+
+    <!-- UI Layer: Game HUD -->
+    <div id="game-hud" class="absolute top-0 left-0 w-full p-4 z-10 flex justify-between items-start hidden">
+        <div class="hud-sign px-4 py-2 text-lg md:text-xl">⭐ คะแนน: <span id="score-display">0</span></div>
+        <div class="hud-sign px-4 py-2 text-lg md:text-xl">👣 ระยะทาง: <span id="distance-display">0</span> ม.</div>
+    </div>
+
+    <!-- UI Layer: Quiz Modal -->
+    <div id="quiz-modal" class="absolute inset-0 z-30 hidden flex items-center justify-center p-4 backdrop-blur-sm" style="background: rgba(46,42,74,0.55);">
+        <div class="storybook-card p-6 md:p-8 max-w-2xl w-full transform scale-90 animate-pop">
+
+            <!-- Question -->
+            <div class="question-panel p-4 mb-6">
+                <h2 id="question-text" class="font-display text-2xl md:text-3xl font-bold text-center" style="color: var(--ink);">
+                    คำถาม?
+                </h2>
+            </div>
+
+            <!-- Choices -->
+            <div id="choices-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <!-- Buttons injected by JS -->
+            </div>
+
+            <!-- Feedback Area (Hidden initially) -->
+            <div id="feedback-area" class="hidden mb-6 feedback-box">
+                <h3 id="feedback-title" class="feedback-title"></h3>
+                <p id="feedback-explanation" class="text-lg font-medium" style="color: var(--ink-soft);"></p>
+                <div id="countdown-text" class="font-display text-xl font-bold mt-4" style="color: var(--ink-soft);">วิ่งต่อใน 3...</div>
+            </div>
+
+            <!-- Confirm Button -->
+            <div class="text-center">
+                <button id="btn-confirm" class="ar-btn stone-btn-primary is-disabled w-full max-w-xs">
+                    <div class="hover-progress"></div>
+                    <span class="content">ยืนยันคำตอบ</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Visual Palette (mirrors CSS variables above) ---
+        const COLORS = {
+            skyTop: '#3B3A6B',
+            skyHorizon: '#FF9A76',
+            valleyFar: '#8E86C9',
+            valleyNear: '#4F9D8B',
+            groundDeep: '#2F6E63',
+            gold: '#FFC857',
+            goldDeep: '#E8A93A',
+            coral: '#FF6F61',
+            paper: '#FFF7E8',
+            ink: '#2E2A4A'
+        };
+        const THAI_LETTERS = ['ก','ข','ง','จ','ด','ต','น','บ','ป','ม','ย','ร','ล','ว','ส','ห','อ'];
+
+        // --- Game Data ---
+        const questionsData = [
+            {
+                q: "ภาพ 🦀 ตรงกับคำใด?",
+                choices: ["ปลา", "ปู", "กุ้ง", "หอย"],
+                correct: 1,
+                exp: "ป - อู - ปู"
+            },
+            {
+                q: "ข้อใดมีสระ อา ?",
+                choices: ["ตี", "ดู", "ตา", "โต"],
+                correct: 2,
+                exp: "ต - อา - ตา (มีสระอา)"
+            },
+            {
+                q: "ภาพ 🐘 คือคำว่าอะไร?",
+                choices: ["ม้า", "ช้าง", "เสือ", "ลิง"],
+                correct: 1,
+                exp: "ช - อา - ง - ชาง - ไม้โท - ช้าง"
+            },
+            {
+                q: "คำว่า 'แม่' สะกดอย่างไร?",
+                choices: ["ม - แอ - แม", "ม - แอ - แม - ไม้เอก - แม่", "ม - แอ - ม - แม", "ม - ออ - มอ"],
+                correct: 1,
+                exp: "ม - แอ - แม - ไม้เอก - แม่"
+            },
+            {
+                q: "สระ อิ อยู่ตำแหน่งใดของพยัญชนะ?",
+                choices: ["ข้างบน", "ข้างล่าง", "ข้างหน้า", "ข้างหลัง"],
+                correct: 0,
+                exp: "สระ อิ เขียนไว้ข้างบนพยัญชนะ เช่น กิ สิ"
+            }
+        ];
+
+        // --- Game State Variables ---
+        let gameState = 'LOADING'; // LOADING, START, RUNNING, QUIZ, EXPLANATION
+        let score = 0;
+        let distance = 0;
+        let distanceToNextQuiz = 500;
+        let currentQuestionIndex = 0;
+        let isARLocked = false; // Double-trigger guard
+
+        let selectedChoiceIndex = -1;
+        let availableQuestions = [...questionsData];
+
+        // --- DOM Elements ---
+        const pointerEl = document.getElementById('ar-pointer');
+        const startScreen = document.getElementById('start-screen');
+        const btnStart = document.getElementById('btn-start');
+        const loadingStatus = document.getElementById('loading-status');
+        const gameHud = document.getElementById('game-hud');
+        const scoreDisplay = document.getElementById('score-display');
+        const distanceDisplay = document.getElementById('distance-display');
+
+        const quizModal = document.getElementById('quiz-modal');
+        const questionText = document.getElementById('question-text');
+        const choicesContainer = document.getElementById('choices-container');
+        const btnConfirm = document.getElementById('btn-confirm');
+        const feedbackArea = document.getElementById('feedback-area');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackExplanation = document.getElementById('feedback-explanation');
+        const countdownText = document.getElementById('countdown-text');
+
+        // --- AR Interaction Variables ---
+        let hoveredElement = null;
+        let hoverStartTime = 0;
+        const HOVER_DURATION_MS = 1000;
+        let isPinching = false;
+        let cameraActive = false;
+
+        // --- Canvas Variables ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let backgroundOffset = 0;
+        let letterStones = [];
+        let fireflies = [];
+        let stars = [];
+        let clockMs = 0;
+
+        // Rabbit Character
+        const rabbit = {
+            x: 100,
+            y: 0, // Calculated later based on height
+            size: 60,
+            yVelocity: 0,
+            frame: 0
+        };
+
+        // Small canvas helper: rounded rectangle path (manual, for broad compatibility)
+        function roundRectPath(context, x, y, w, h, r) {
+            context.beginPath();
+            context.moveTo(x + r, y);
+            context.arcTo(x + w, y, x + w, y + h, r);
+            context.arcTo(x + w, y + h, x, y + h, r);
+            context.arcTo(x, y + h, x, y, r);
+            context.arcTo(x, y, x + w, y, r);
+            context.closePath();
+        }
+
+        // Resize Canvas
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            rabbit.y = canvas.height - 150;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function initEnvironment() {
+            // Floating letter stones + crystals: the signature "spelling valley" motif
+            letterStones = [];
+            const spacing = 260;
+            for (let i = 0; i < 16; i++) {
+                letterStones.push({
+                    x: i * spacing + Math.random() * 90,
+                    letter: THAI_LETTERS[Math.floor(Math.random() * THAI_LETTERS.length)],
+                    bob: Math.random() * Math.PI * 2,
+                    isCrystal: Math.random() < 0.3
+                });
+            }
+            const spanWidth = 16 * spacing + 90;
+
+            // Ambient fireflies
+            fireflies = [];
+            for (let i = 0; i < 20; i++) {
+                fireflies.push({
+                    x: Math.random() * canvas.width,
+                    y: canvas.height * 0.42 + Math.random() * canvas.height * 0.45,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.3 + Math.random() * 0.5,
+                    size: 1.5 + Math.random() * 2
+                });
+            }
+
+            // Twilight stars
+            stars = [];
+            for (let i = 0; i < 45; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height * 0.45,
+                    size: Math.random() * 1.6 + 0.8,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            letterStones.spanWidth = spanWidth;
+        }
+        initEnvironment();
+
+        // --- MediaPipe Setup ---
+        const videoElement = document.getElementById('input_video');
+
+        const hands = new Hands({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }});
+
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.7,
+            minTrackingConfidence: 0.7
+        });
+
+        hands.onResults(onHandsResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 640,
+            height: 480
+        });
+
+        // Start camera immediately to warm up
+        camera.start().then(() => {
+            cameraActive = true;
+            loadingStatus.style.display = 'none';
+            btnStart.classList.remove('hidden');
+            gameState = 'START';
+        }).catch(err => {
+            loadingStatus.innerHTML = '⚠️ ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตการเข้าถึงกล้อง';
+            loadingStatus.style.color = '#FF6F61';
+            console.error(err);
+        });
+
+        function onHandsResults(results) {
+            if (!cameraActive) return;
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+
+                // Get Index Finger Tip (8)
+                const indexTip = landmarks[8];
+                // Map normalized coordinates [0, 1] to screen.
+                // Flip X axis so it acts like a mirror
+                const screenX = (1 - indexTip.x) * window.innerWidth;
+                const screenY = indexTip.y * window.innerHeight;
+
+                // Update pointer DOM element
+                pointerEl.style.display = 'block';
+                pointerEl.style.left = `${screenX}px`;
+                pointerEl.style.top = `${screenY}px`;
+
+                // Calculate pinch (Distance between thumb tip 4 and index tip 8)
+                const thumbTip = landmarks[4];
+                const dx = thumbTip.x - indexTip.x;
+                const dy = thumbTip.y - indexTip.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const pinchThreshold = 0.05; // Adjust this value for sensitivity
+
+                const currentlyPinching = distance < pinchThreshold;
+
+                if(currentlyPinching) {
+                    pointerEl.classList.add('pinching');
+                } else {
+                    pointerEl.classList.remove('pinching');
+                }
+
+                // Process Interaction if not locked
+                if (!isARLocked) {
+                    handleARInteraction(screenX, screenY, currentlyPinching);
+                }
+
+            } else {
+                // No hands detected
+                pointerEl.style.display = 'none';
+                resetHover();
+            }
+        }
+
+        function handleARInteraction(x, y, currentlyPinching) {
+            // Find element under pointer
+            // Temporarily hide pointer to use elementsFromPoint correctly, then restore
+            pointerEl.style.display = 'none';
+            const elementsUnderPointer = document.elementsFromPoint(x, y);
+            pointerEl.style.display = 'block';
+
+            let targetBtn = elementsUnderPointer.find(el => el.closest('.ar-btn'));
+            if(targetBtn) targetBtn = targetBtn.closest('.ar-btn'); // Ensure we have the parent btn
+
+            if (targetBtn) {
+                // Ignore disabled buttons
+                if (targetBtn.disabled || targetBtn.classList.contains('is-disabled')) {
+                    resetHover();
+                    return;
+                }
+
+                // Handle Hover Trigger
+                if (hoveredElement !== targetBtn) {
+                    // New element hovered
+                    resetHover();
+                    hoveredElement = targetBtn;
+                    hoverStartTime = Date.now();
+                } else {
+                    // Continuing hover
+                    const progress = (Date.now() - hoverStartTime) / HOVER_DURATION_MS;
+                    const progressEl = targetBtn.querySelector('.hover-progress');
+
+                    if (progressEl) {
+                        progressEl.style.width = `${Math.min(progress * 100, 100)}%`;
+                    }
+
+                    if (progress >= 1.0) {
+                        triggerClick(targetBtn);
+                        resetHover(); // Reset after click
+                    }
+                }
+
+                // Handle Pinch Trigger
+                if (currentlyPinching && !isPinching) {
+                    triggerClick(targetBtn);
+                    resetHover();
+                }
+
+            } else {
+                resetHover();
+            }
+
+            isPinching = currentlyPinching;
+        }
+
+        function resetHover() {
+            if (hoveredElement) {
+                const progressEl = hoveredElement.querySelector('.hover-progress');
+                if (progressEl) progressEl.style.width = '0%';
+            }
+            hoveredElement = null;
+            hoverStartTime = 0;
+        }
+
+        function triggerClick(element) {
+            // Simulate native click
+            element.click();
+
+            // Add visual feedback (pulse)
+            element.classList.add('scale-95');
+            setTimeout(() => element.classList.remove('scale-95'), 150);
+        }
+
+
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+            clockMs = timestamp;
+
+            updateGame(deltaTime);
+            drawGame();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateGame(deltaTime) {
+            if (gameState === 'RUNNING') {
+                // Move background
+                backgroundOffset -= 0.2 * deltaTime;
+                if (backgroundOffset <= -window.innerWidth) {
+                    backgroundOffset = 0;
+                }
+
+                // Animate rabbit (simple bobbing)
+                rabbit.frame += deltaTime * 0.01;
+                rabbit.yOffset = Math.sin(rabbit.frame) * 15;
+
+                // Update distance
+                distance += (0.1 * deltaTime);
+                distanceDisplay.textContent = Math.floor(distance);
+
+                // Check for quiz trigger
+                if (distance >= distanceToNextQuiz) {
+                    triggerQuiz();
+                }
+            }
+
+            // Ambient fireflies drift regardless of game state
+            fireflies.forEach(f => {
+                f.x -= f.speed * deltaTime * 0.02;
+                if (f.x < -20) f.x = canvas.width + 20;
+            });
+
+            // Update particles (fireworks)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.1; // gravity
+                p.alpha -= 0.01;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        function drawGame() {
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // --- Twilight sky gradient ---
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.78);
+            skyGrad.addColorStop(0, COLORS.skyTop);
+            skyGrad.addColorStop(1, COLORS.skyHorizon);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // --- Twinkling stars ---
+            stars.forEach(s => {
+                const alpha = 0.35 + 0.65 * Math.abs(Math.sin(clockMs * 0.0016 + s.phase));
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+
+            // --- Glowing sun low on the horizon ---
+            const sunX = w * 0.78, sunY = h * 0.26;
+            const sunPulse = 90 + Math.sin(clockMs * 0.001) * 8;
+            const sunGrad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunPulse);
+            sunGrad.addColorStop(0, 'rgba(255, 227, 160, 0.95)');
+            sunGrad.addColorStop(0.4, 'rgba(255, 200, 87, 0.55)');
+            sunGrad.addColorStop(1, 'rgba(255, 154, 118, 0)');
+            ctx.fillStyle = sunGrad;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunPulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            // --- Far hills (lavender) ---
+            ctx.fillStyle = COLORS.valleyFar;
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.lineTo(0, h - 240);
+            ctx.quadraticCurveTo(w * 0.5, h - 400, w, h - 220);
+            ctx.lineTo(w, h);
+            ctx.fill();
+
+            // --- Near valley floor (teal) ---
+            ctx.fillStyle = COLORS.valleyNear;
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.lineTo(0, h - 140);
+            ctx.quadraticCurveTo(w * 0.5, h - 250, w, h - 130);
+            ctx.lineTo(w, h);
+            ctx.fill();
+
+            // --- Ground band ---
+            ctx.fillStyle = COLORS.groundDeep;
+            ctx.fillRect(0, h - 90, w, 90);
+
+            // --- Floating letter stones / crystals (signature element) ---
+            const span = letterStones.spanWidth || 3000;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            letterStones.forEach(stone => {
+                let drawX = (stone.x + backgroundOffset) % span;
+                if (drawX < -80) drawX += span;
+                if (drawX > w + 200) return;
+                const bobY = Math.sin(clockMs * 0.0018 + stone.bob) * 6;
+                const baseY = h - 175 + bobY;
+
+                if (stone.isCrystal) {
+                    ctx.font = '34px sans-serif';
+                    ctx.fillText('💎', drawX, baseY);
+                } else {
+                    const tileW = 52, tileH = 52;
+                    const tileGrad = ctx.createLinearGradient(drawX - tileW/2, baseY - tileH/2, drawX - tileW/2, baseY + tileH/2);
+                    tileGrad.addColorStop(0, COLORS.paper);
+                    tileGrad.addColorStop(1, '#F0DFB8');
+                    roundRectPath(ctx, drawX - tileW/2, baseY - tileH/2, tileW, tileH, 14);
+                    ctx.fillStyle = tileGrad;
+                    ctx.fill();
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = COLORS.goldDeep;
+                    ctx.stroke();
+
+                    ctx.font = "bold 26px 'Sarabun', sans-serif";
+                    ctx.fillStyle = COLORS.ink;
+                    ctx.fillText(stone.letter, drawX, baseY + 2);
+                }
+            });
+
+            // --- Ambient fireflies ---
+            fireflies.forEach(f => {
+                const drawY = f.y + Math.sin(clockMs * 0.0028 + f.phase) * 14;
+                const glow = ctx.createRadialGradient(f.x, drawY, 0, f.x, drawY, f.size * 5);
+                glow.addColorStop(0, 'rgba(255, 240, 180, 0.9)');
+                glow.addColorStop(1, 'rgba(255, 240, 180, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(f.x, drawY, f.size * 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#FFF8E1';
+                ctx.beginPath();
+                ctx.arc(f.x, drawY, f.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // --- Rabbit shadow ---
+            const bounce = gameState === 'RUNNING' ? (rabbit.yOffset || 0) : 0;
+            ctx.save();
+            ctx.globalAlpha = 0.25 - Math.min(Math.abs(bounce) * 0.006, 0.12);
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.ellipse(rabbit.x, h - 92, 34 - Math.abs(bounce) * 0.4, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            ctx.globalAlpha = 1.0;
+
+            // --- Rabbit ---
+            ctx.font = '80px Arial';
+            ctx.save();
+            ctx.translate(rabbit.x, rabbit.y + bounce);
+            if (gameState === 'RUNNING') {
+                ctx.rotate(Math.sin(rabbit.frame * 2) * 0.1);
+            }
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText('🐇', 0, 0);
+            ctx.restore();
+
+            // --- Particles ---
+            particles.forEach(p => {
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+
+            // --- Dim overlay while quiz modal is open ---
+            if (gameState === 'QUIZ' || gameState === 'EXPLANATION') {
+                ctx.fillStyle = 'rgba(46, 42, 74, 0.35)';
+                ctx.fillRect(0, 0, w, h);
+            }
+        }
+
+        btnStart.addEventListener('click', () => {
+            startScreen.style.display = 'none';
+            gameHud.classList.remove('hidden');
+            gameState = 'RUNNING';
+
+            // Initialize questions pool
+            availableQuestions = [...questionsData].sort(() => Math.random() - 0.5);
+
+            requestAnimationFrame(gameLoop);
+        });
+
+        function triggerQuiz() {
+            gameState = 'QUIZ';
+            selectedChoiceIndex = -1;
+
+            // Get question (loop if empty)
+            if (availableQuestions.length === 0) {
+                availableQuestions = [...questionsData].sort(() => Math.random() - 0.5);
+            }
+            const qData = availableQuestions.pop();
+
+            // Store current question index globally for submit check
+            currentQuestionIndex = questionsData.findIndex(q => q.q === qData.q);
+
+            // Populate UI
+            questionText.textContent = qData.q;
+            choicesContainer.innerHTML = '';
+
+            qData.choices.forEach((choice, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'ar-btn choice-btn';
+                btn.innerHTML = `
+                    <div class="hover-progress"></div>
+                    <span class="content">${choice}</span>
+                `;
+                btn.onclick = () => selectChoice(index, btn);
+                choicesContainer.appendChild(btn);
+            });
+
+            // Reset Confirm Button
+            btnConfirm.classList.add('is-disabled');
+            btnConfirm.disabled = true;
+            btnConfirm.onclick = submitAnswer;
+
+            // Hide feedback
+            feedbackArea.classList.add('hidden');
+            choicesContainer.classList.remove('hidden');
+            btnConfirm.parentElement.classList.remove('hidden');
+
+            // Show Modal
+            quizModal.classList.remove('hidden');
+            resetHover();
+        }
+
+        function selectChoice(index, btnElement) {
+            if (gameState !== 'QUIZ') return; // Prevent selection during explanation
+
+            selectedChoiceIndex = index;
+
+            // Update UI
+            document.querySelectorAll('.choice-btn').forEach(b => {
+                b.classList.remove('selected-choice');
+            });
+            btnElement.classList.add('selected-choice');
+
+            // Enable Confirm Button
+            btnConfirm.disabled = false;
+            btnConfirm.classList.remove('is-disabled');
+        }
+
+        function submitAnswer() {
+            if (selectedChoiceIndex === -1 || gameState !== 'QUIZ') return;
+
+            gameState = 'EXPLANATION';
+            isARLocked = true; // Lock AR input
+            resetHover();
+
+            const qData = questionsData[currentQuestionIndex];
+            const isCorrect = selectedChoiceIndex === qData.correct;
+
+            // Hide choices, Confirm button
+            choicesContainer.classList.add('hidden');
+            btnConfirm.parentElement.classList.add('hidden');
+
+            // Show Feedback
+            feedbackArea.classList.remove('hidden');
+            feedbackExplanation.textContent = qData.exp;
+
+            if (isCorrect) {
+                feedbackTitle.textContent = "เก่งมาก! ตอบถูกครับ 🌟";
+                feedbackTitle.className = "feedback-title feedback-title-correct";
+                feedbackArea.className = "feedback-box feedback-correct";
+                score += 10;
+                scoreDisplay.textContent = score;
+                createFireworks(canvas.width / 2, canvas.height / 2);
+            } else {
+                feedbackTitle.textContent = "พยายามใหม่นะ! ✌️";
+                feedbackTitle.className = "feedback-title feedback-title-wrong";
+                feedbackArea.className = "feedback-box feedback-wrong";
+            }
+
+            // Countdown Timer (3 seconds)
+            let count = 3;
+            countdownText.textContent = `เดินทางต่ออัตโนมัติใน ${count}...`;
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownText.textContent = `เดินทางต่ออัตโนมัติใน ${count}...`;
+                } else {
+                    clearInterval(timer);
+                    resumeGame();
+                }
+            }, 1000);
+        }
+
+        function resumeGame() {
+            quizModal.classList.add('hidden');
+            btnConfirm.parentElement.classList.remove('hidden'); // Restore confirm button container
+            distanceToNextQuiz += 300 + Math.random() * 200; // Next quiz in 300-500m
+            gameState = 'RUNNING';
+            isARLocked = false; // Unlock AR
+        }
+
+        function createFireworks(x, y) {
+            const colors = [COLORS.gold, COLORS.goldDeep, COLORS.coral, COLORS.paper, COLORS.valleyNear];
+            for (let i = 0; i < 50; i++) {
+                particles.push({
+                    x: x,
+                    y: y - 100, // Spawn a bit higher
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15 - 5, // initial upward burst
+                    size: Math.random() * 5 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    alpha: 1
+                });
+            }
+        }
+
+    </script>
+</body>
+</html>
